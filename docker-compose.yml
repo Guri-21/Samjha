@@ -1,0 +1,8 @@
+services:
+  samjha:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      # Optional. Left empty, answers are scored by the built-in scorer.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
