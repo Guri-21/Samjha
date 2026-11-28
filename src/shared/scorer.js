@@ -80,6 +80,11 @@ const NOTHING_HAPPENS = m(
   'nothing', 'no problem', 'koi problem nahi', 'koi dikkat nahi',
   'कुछ नहीं होगा', 'कोई दिक्कत नहीं',
 );
+// Narrower than NOTHING_HAPPENS: "nothing will be refunded" is not a contradiction.
+const SURELY_NOTHING = m(
+  'kuch nahi hoga', 'kuchh nahi hoga', 'nothing happens', 'nothing will happen',
+  'कुछ नहीं होगा',
+);
 const NOTHING_BACK = m(
   'get nothing', 'nothing back', 'kuch nahi milega', 'कुछ नहीं मिलेगा',
 );
@@ -87,6 +92,9 @@ const NOTHING_BACK = m(
 const ok = (reason) => ({ verdict: 'understood', reason });
 const partly = (reason) => ({ verdict: 'partly', reason });
 const wrong = (reason) => ({ verdict: 'wrong', reason });
+// A clear contradiction of the policy. The server never lets AI overrule it,
+// so only unmistakable cases use this.
+const clearlyWrong = (reason) => ({ ...wrong(reason), contradiction: true });
 
 // ---- Fact 1: ₹50,000 every year for 10 years ------------------------------
 
@@ -121,9 +129,12 @@ function premium(t) {
   const otherAmount = amounts.some((n) => n !== 50000 && n !== 500000);
   const otherYears = years.some((n) => n !== 10 && !(n === 5 && LOCK_WORDS.test(t)));
 
-  if (NOT_PAY.test(t)) return wrong('Said they will not pay.');
+  if (NOT_PAY.test(t)) return clearlyWrong('Said they will not pay.');
   if (MONTHLY.test(t)) return wrong('Said monthly, but the premium is yearly.');
-  if (otherAmount) return wrong('Gave the wrong amount. It is ₹50,000 a year.');
+  if (otherAmount) {
+    const reason = 'Gave the wrong amount. It is ₹50,000 a year.';
+    return amountOk ? wrong(reason) : clearlyWrong(reason);
+  }
   if (otherYears || (years.length && !yearsOk))
     return wrong('Gave the wrong number of years. It is 10 years.');
   if (amountOk && yearsOk) return ok('Gave both ₹50,000 a year and 10 years.');
@@ -141,15 +152,15 @@ function lockin(t) {
   const locked = LOCK.test(t);
 
   if (denies(t, NO_LOSS_CLAIM, [CANNOT_WITHDRAW]))
-    return wrong('Thinks there is no penalty for leaving early.');
-  if (STRONG_YES.test(t) && !neg) {
-    return penalty
-      ? partly('Knows there is a penalty, but not that the money is locked.')
-      : wrong('Thinks the money can be taken out after 2 years.');
-  }
+    return clearlyWrong('Thinks there is no penalty for leaving early.');
   // "koi problem nahi, nikal sakte hain": that "nahi" belongs to "problem".
   const said = NOTHING_HAPPENS.strip(t);
   if (CAN_WITHDRAW.test(said) && !CANNOT_WITHDRAW.test(said) && !AFTER_FIVE.test(said)) {
+    return penalty
+      ? partly('Knows there is a penalty, but not that the money is locked.')
+      : clearlyWrong('Thinks the money can be taken out after 2 years.');
+  }
+  if (STRONG_YES.test(t) && !neg) {
     return penalty
       ? partly('Knows there is a penalty, but not that the money is locked.')
       : wrong('Thinks the money can be taken out after 2 years.');
@@ -171,8 +182,12 @@ const LOSS = m(
   'nuksan*', 'nuksaan*', 'loss', 'lose*', 'losing', 'lost', 'forfeit*', 'doob*',
   'dub jay*', 'dubega', 'katega', 'katenge', 'kategi', 'kat jay*', 'cut',
   'deduct*', 'kam milega', 'kam milenge', 'kam milegi', 'kam paisa', 'kam paise',
-  'less', 'penalt*', 'jurmana', 'नुकसान', 'डूब*', 'कट*', 'काट*', 'कम मिल*',
-  'कम पैसा', 'कम पैसे', 'पेनल्टी', 'जुर्माना',
+  'less', 'gone', 'नुकसान', 'डूब*', 'कट*', 'काट*', 'कम मिल*', 'कम पैसा', 'कम पैसे',
+);
+// A penalty alone: that is the lock-in rule, not losing what was already paid.
+const FINE_ONLY = m(
+  'penalt*', 'penality', 'jurmana', 'jurmaana', 'a fine', 'fine lagega',
+  'fine lagegi', 'charge*', 'फाइन', 'पेनल्टी', 'पेनाल्टी', 'जुर्माना', 'चार्ज',
 );
 // "Not" attached to getting the money, not just anywhere in the sentence.
 const SHORTFALL = m(
@@ -199,11 +214,17 @@ const LAPSE = m(
 
 function stop(t) {
   if (NOTHING_BACK.test(t)) return ok('Knows money is lost if payments stop.');
-  if (NOTHING_HAPPENS.test(t) || denies(t, NO_LOSS_CLAIM, [SHORTFALL]))
-    return wrong('Thinks nothing is lost if payments stop.');
+  const nothingLost = 'Thinks nothing is lost if payments stop.';
+  if (SURELY_NOTHING.test(t) || denies(t, NO_LOSS_CLAIM, [SHORTFALL]))
+    return clearlyWrong(nothingLost);
+  if (NOTHING_HAPPENS.test(t)) return wrong(nothingLost);
   if (LOSS.test(t)) return ok('Knows part of the money is lost.');
   if (SHORTFALL.test(t)) return ok('Knows the money will not all come back.');
   if (REFUND.test(t)) return wrong('Thinks all the money comes back.');
+  if (FINE_ONLY.test(t)) {
+    // Marked thin so that AI cannot pass it either.
+    return { ...partly('Mentions a penalty, but not that paid money is lost.'), thin: true };
+  }
   if (LAPSE.test(t)) return partly('Expects the policy to be affected, but not a money loss.');
   return null;
 }
@@ -228,6 +249,11 @@ const NOT_INSURANCE = m(
   'not an insurance', 'not a policy', 'बीमा नहीं', 'इंश्योरेंस नहीं', 'पॉलिसी नहीं',
 );
 
+// "policy nahi" can mean several things, so it is left out here.
+const SURELY_NOT_INSURANCE = m(
+  'bima nahi', 'beema nahi', 'bema nahi', 'insurance nahi', 'not insurance',
+  'not an insurance', 'बीमा नहीं', 'इंश्योरेंस नहीं',
+);
 const ONLY_FD = m(
   'only deposit', 'only a deposit', 'only fd', 'only fixed deposit',
   'only a fixed deposit', 'just a deposit', 'just a fixed deposit', 'just an fd',
@@ -240,9 +266,13 @@ function notfd(t) {
   const fd = FD.test(t);
   const insurance = INSURANCE.test(t);
 
-  if (NOT_INSURANCE.test(t)) return wrong('Thinks this is not insurance.');
-  if (ONLY_FD.test(t)) return wrong('Believes this is only a deposit.');
-  if (FD_AFFIRM.test(t) && !insurance) return wrong('Believes this is a fixed deposit.');
+  if (NOT_INSURANCE.test(t)) {
+    const reason = 'Thinks this is not insurance.';
+    return SURELY_NOT_INSURANCE.test(t) ? clearlyWrong(reason) : wrong(reason);
+  }
+  if (ONLY_FD.test(t)) return clearlyWrong('Believes this is only a deposit.');
+  if (FD_AFFIRM.test(t) && !insurance)
+    return clearlyWrong('Believes this is a fixed deposit.');
   if (neg && (insurance || fd)) return ok('Knows this is not a fixed deposit.');
   if (neg) return partly('Said no, but did not say what the product is.');
   if (insurance && !fd && !STRONG_YES.test(t)) return ok('Knows this is insurance.');
@@ -276,10 +306,23 @@ const TROUBLE = m(
   'मुश्किल',
 );
 
+// What the customer says is refused. Without one of these, "X will be rejected"
+// passes whatever X is.
+const REFUSED_THING = m(
+  'claim*', 'klaim', 'paisa', 'paise', 'money', 'pay', 'payment*', 'amount',
+  'rupaye', 'rupees', 'policy', 'insurance', 'bima', 'beema', 'nothing', 'anything',
+  'kuch', 'क्लेम', 'दावा', 'पैसा', 'पैसे', 'भुगतान', 'रकम', 'पॉलिसी', 'बीमा', 'कुछ',
+);
+
 function health(t) {
   if (denies(t, NO_REJECT_CLAIM, [SHORTFALL, REJECT]))
-    return wrong('Thinks the claim cannot be rejected.');
-  if (REJECT.test(t)) return ok('Knows the claim can be rejected.');
+    return clearlyWrong('Thinks the claim cannot be rejected.');
+  if (REJECT.test(t)) {
+    if (REFUSED_THING.test(t)) return ok('Knows the claim can be rejected.');
+    // Marked thin so that AI cannot pass it either.
+    return { ...partly('Said something is refused, but not the claim or money.'), thin: true };
+  }
+  if (SURELY_NOTHING.test(t)) return clearlyWrong('Thinks hiding an illness has no effect.');
   if (NOTHING_HAPPENS.test(t)) return wrong('Thinks hiding an illness has no effect.');
   if (NEG.test(t) && CLAIM.test(t) && !PAID.test(t))
     return ok('Knows the claim may not be paid.');
@@ -304,16 +347,22 @@ export function scoreAnswer(factId, transcript) {
   if (!t) return { verdict: 'miss', reason: 'Nothing was heard.' };
 
   if (DONT_KNOW.test(t) || ONLY_DONT_KNOW.includes(t))
-    return { ...wrong('Said they do not know.'), dontKnow: true };
+    return { ...clearlyWrong('Said they do not know.'), dontKnow: true };
 
-  const result = rule(t);
-  // One word like "penalty" could be a guess, so ask for more.
-  if (result?.verdict === 'understood' && !t.includes(' '))
-    return partly('Used only one word, without saying what happens.');
-  if (result) return result;
-
+  const words = t.split(' ').length;
   const onTopic = /\d/.test(t) || ON_TOPIC.some((list) => list.test(t));
-  return onTopic
-    ? wrong('The answer did not cover this point.')
-    : { verdict: 'off_topic', reason: 'The answer was not about the policy.' };
+  let result =
+    rule(t) ??
+    (onTopic
+      ? wrong('The answer did not cover this point.')
+      : { verdict: 'off_topic', reason: 'The answer was not about the policy.' });
+
+  // One word like "penalty" could be a guess, so ask for more.
+  if (result.verdict === 'understood' && words === 1)
+    result = partly('Used only one word, without saying what happens.');
+
+  // Too thin to prove understanding: one word, or a short partial answer such as
+  // "no, I cannot". The server does not let AI pass these.
+  const thin = words === 1 || (result.verdict === 'partly' && words <= 3);
+  return thin ? { ...result, thin: true } : result;
 }

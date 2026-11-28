@@ -122,8 +122,8 @@ export const LINES = {
     hi: 'आपने पॉलिसी समझी या नहीं, यह जाँचने के लिए आपके जवाब लिखकर सेव किए जाएँगे। सहमत हैं तो "हाँ" बोलिए या बटन दबाइए।',
   },
   declined: {
-    en: 'That is fine. Nothing has been saved. Please speak to the bank staff.',
-    hi: 'कोई बात नहीं। कुछ भी सेव नहीं हुआ। कृपया बैंक कर्मचारी से बात कीजिए।',
+    en: 'That is fine. Nothing has been saved. Please speak to our staff.',
+    hi: 'कोई बात नहीं। कुछ भी सेव नहीं हुआ। कृपया हमारे कर्मचारी से बात कीजिए।',
   },
   cardIntro: {
     en: 'Here are the five things to know about your policy.',
@@ -134,11 +134,11 @@ export const LINES = {
     hi: 'आपने पाँचों बातें समझ लीं। आपकी जाँच पूरी और सत्यापित है।',
   },
   notSaved: {
-    en: 'I could not send this to the bank. Please show this screen to the staff.',
-    hi: 'यह बैंक तक नहीं पहुँच पाया। कृपया यह स्क्रीन कर्मचारी को दिखाइए।',
+    en: 'I could not send this. Please show this screen to the staff.',
+    hi: 'यह भेजा नहीं जा सका। कृपया यह स्क्रीन कर्मचारी को दिखाइए।',
   },
   flagged: {
-    en: 'Some points need another explanation. The bank has been told, and someone will talk to you.',
-    hi: 'कुछ बातें दोबारा समझानी होंगी। बैंक को बता दिया गया है, कोई आपसे बात करेगा।',
+    en: 'Some points need another explanation. Our team has been told, and someone will talk to you.',
+    hi: 'कुछ बातें दोबारा समझानी होंगी। हमारी टीम को बता दिया गया है, कोई आपसे बात करेगा।',
   },
 };

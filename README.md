@@ -35,7 +35,7 @@ npm install && npm run build && npm start
 2. Say **"haan"** or press **Agree**.
 3. Read or hear the policy card, then press **I'm ready**.
 4. Answer the five questions. Try one wrong answer to see it explained again.
-5. Open the dashboard: your session appears at the top of the bank alerts if it
+5. Open the dashboard: your session appears at the top of the follow-up alerts if it
    was flagged, and in the totals either way.
 
 | Question | A good answer | A wrong answer |
@@ -58,7 +58,8 @@ No microphone? Press **Type your answer instead**.
 | Wrong or partial answer | Explains in two sentences and asks once more |
 | Still not right | Marks the point for a person to follow up; the sale is Flagged |
 | Microphone blocked or browser has no speech support | Switches to typed answers |
-| Scoring fails twice | Marks the point unscored for human review; the sale is Flagged |
+| AI scoring is slow, fails or runs out of free quota | The built-in scorer takes over |
+| The server cannot be reached twice | Marks the point unscored for human review; the sale is Flagged |
 | Result cannot be sent | Asks the customer to show the screen to staff |
 
 ## How scoring works
@@ -71,22 +72,39 @@ No microphone? Press **Type your answer instead**.
   On 51 test answers written by the developers (not collected from customers)
   and not used to tune it, it gave the expected verdict on 48, and passed none
   of the 33 wrong or partial ones as understood.
-- **With a key:** set `ANTHROPIC_API_KEY` and the server asks a Claude model for
-  a verdict and a one-line reason instead.
+- **With a Gemini key (optional):** the built-in rules still look at every
+  answer first. Then:
+  1. A clear contradiction, such as "no money will be lost", is marked wrong.
+     The AI is not asked and cannot overrule it.
+  2. Otherwise Gemini judges the meaning and gives a one-line reason.
+  3. A single word or a bare "no" is never passed as understood.
+  4. If the AI fails or takes too long, the built-in verdict is used.
+
+On the same 51 developer-written answers, rules plus Gemini
+(`gemini-3.5-flash-lite`) gave the expected verdict on 49 and passed none of the
+33 wrong or partial ones as understood. The first run scored 47 and passed two
+bare "no" answers; rule 3 was tightened afterwards, so treat 49 as measured on
+answers that informed that fix. A typical AI reply took under a second.
+
+To switch it on, copy `.env.example` to `.env`, add your key, and start again:
 
 ```bash
-ANTHROPIC_API_KEY=your-key docker compose up
+cp .env.example .env
 ```
 
-Do not set a key on a public deployment: this prototype has no login or rate
-limit, so visitors could use up your credit.
+```bash
+docker compose up
+```
+
+Do not set a key on a public deployment without a usage limit: this prototype
+has no login or rate limit, so visitors could use up your quota.
 
 ## How it is built
 
 ```
 src/shared/    policy facts, scorer, conversation flow (no browser code, tested)
 src/client/    React screens, speech recognition and speech output, dashboard
-server/        Express API, optional AI scorer, sample data, audit report
+server/        Express API, scoring with optional AI, sample data, audit report
 test/          node --test
 ```
 
@@ -103,7 +121,12 @@ For live reloading, run `npm start` and `npm run dev` in two terminals.
 
 - Samjha stores **no audio**, only transcripts. Chrome's speech recognition
   processes the audio on Google's servers.
-- With an AI key set, answer transcripts are sent to Anthropic for scoring.
+- Spoken lines use Chrome's online Google Hindi voice for both languages when it
+  is available, and otherwise a voice on the device. Only the app's own fixed
+  lines are spoken.
+- With an AI key set, answer transcripts are sent to Google for scoring. On
+  Gemini's free tier Google may use them to improve its products, so use only
+  made-up answers. Real customers would need a paid plan that does not.
 - Live sessions are kept in memory and clear when the app restarts.
 - There is no login. A real deployment needs sign-in for the dashboard, signed
   customer links, a database, and scoring done and stored on the server so a

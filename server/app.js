@@ -5,6 +5,7 @@ import { FACTS, factById } from '../src/shared/policy.js';
 import { scoreAnswer } from '../src/shared/scorer.js';
 import { saleStatus } from '../src/shared/conversation.js';
 import { auditCsv, dashboard } from './stats.js';
+import { judge } from './scoring.js';
 import { AGENTS, BRANCHES } from './seed.js';
 
 const SEED = new URL('./seed.json', import.meta.url);
@@ -28,7 +29,7 @@ function readResults(input) {
       typed: a?.typed === true,
       verdict: FINALS.includes(a?.verdict) ? a.verdict : 'unscored',
       reason: text(a?.reason),
-      source: ['ai', 'built-in'].includes(a?.source) ? a.source : '',
+      source: ['ai', 'built-in', 'rules'].includes(a?.source) ? a.source : '',
     }));
     if (!attempts.length) return null;
     // The result is worked out here, not taken from the browser.
@@ -56,16 +57,7 @@ export function createApp({ llm = null } = {}) {
     if (!factById(factId) || typeof transcript !== 'string')
       return res.status(400).json({ error: 'Send a known factId and a transcript.' });
 
-    const answer = transcript.slice(0, MAX_TEXT);
-    if (!answer.trim()) return res.json({ ...scoreAnswer(factId, ''), source: 'built-in' });
-    if (!llm) return res.json({ ...scoreAnswer(factId, answer), source: 'built-in' });
-
-    try {
-      res.json({ ...(await llm(factId, answer)), source: 'ai' });
-    } catch (error) {
-      console.error('AI scoring failed:', error.message);
-      res.status(502).json({ error: 'AI scoring failed.' });
-    }
+    res.json(await judge(factId, transcript.slice(0, MAX_TEXT), llm));
   });
 
   app.post('/api/sessions', (req, res) => {

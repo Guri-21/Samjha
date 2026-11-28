@@ -5,7 +5,7 @@ import { AnswerArea, Button, Dots, MARKS } from './parts.jsx';
 import { UI } from './strings.js';
 import { useScorer } from './useScorer.js';
 
-// The bank's link can say who made the sale: /?agent=B&branch=Sikar
+// The customer's link can say who made the sale: /?agent=B&branch=Sikar
 function readAssignment() {
   const query = new URLSearchParams(window.location.search);
   const agent = query.get('agent');

@@ -2,7 +2,8 @@ import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createApp } from '../server/app.js';
-import { createLlmScorer, MODEL } from '../server/llm.js';
+import { createLlmScorer, DEFAULT_MODEL } from '../server/llm.js';
+import { judge } from '../server/scoring.js';
 import { buildSeed, SAMPLES } from '../server/seed.js';
 import { auditCsv } from '../server/stats.js';
 import { FACTS } from '../src/shared/policy.js';
@@ -72,33 +73,87 @@ test('five understood points verify the sale', async () => {
   assert.equal((await res.json()).status, 'verified');
 });
 
-test('an AI failure is reported, so the browser can mark the point unscored', async () => {
-  const [s, url] = await listen(
-    createApp({
-      llm: async () => {
-        throw new Error('boom');
-      },
-    }),
-  );
+// A stand-in for the AI that records what it was asked.
+function standIn(reply) {
+  const asked = [];
+  const ai = async (factId, answer) => {
+    asked.push(answer);
+    if (reply instanceof Error) throw reply;
+    return reply;
+  };
+  return { ai, asked };
+}
+const passes = { verdict: 'understood', reason: 'AI says yes.', dontKnow: false };
+
+test('the AI can read wording the rules do not know', async () => {
+  const { ai } = standIn(passes);
+  const result = await judge('stop', 'मेरे पैसे का कुछ हिस्सा चला जाएगा', ai);
+  assert.equal(result.verdict, 'understood');
+  assert.equal(result.source, 'ai');
+});
+
+test('the AI can never overrule a clear contradiction', async () => {
+  const { ai, asked } = standIn(passes);
+  for (const [factId, answer] of [
+    ['stop', 'no money will be lost'],
+    ['health', 'claim reject nahi hoga'],
+    ['lockin', 'haan nikal sakte hain'],
+    ['notfd', 'haan FD hai'],
+    ['premium', 'five thousand for ten years'],
+    ['premium', 'pata nahi'],
+  ]) {
+    const result = await judge(factId, answer, ai);
+    assert.equal(result.verdict, 'wrong', answer);
+    assert.equal(result.source, 'rules', answer);
+  }
+  assert.equal(asked.length, 0);
+});
+
+test('a single word or a bare "no" is not passed, even if the AI would pass it', async () => {
+  const { ai } = standIn(passes);
+  for (const [factId, answer] of [
+    ['lockin', 'penalty'],
+    ['notfd', 'no'],
+    ['lockin', 'नहीं निकाल सकते'],
+    ['lockin', 'No I cannot'],
+    ['health', 'family cream will be rejected'],
+    ['stop', 'jurmana lagega'],
+  ]) {
+    const result = await judge(factId, answer, ai);
+    assert.equal(result.verdict, 'partly', answer);
+    assert.equal(result.source, 'rules', answer);
+  }
+  // A longer answer in unfamiliar words is still the AI's to judge.
+  const longer = await judge('lockin', 'nahi, mera paisa wahin atka rahega', ai);
+  assert.deepEqual([longer.verdict, longer.source], ['understood', 'ai']);
+});
+
+test('the built-in scorer takes over when the AI fails or is too slow', async () => {
+  const failed = await judge('notfd', 'nahi ye bima hai', standIn(new Error('quota')).ai);
+  assert.deepEqual([failed.verdict, failed.source], ['understood', 'built-in']);
+
+  const slow = await judge('notfd', 'haan insurance wali FD', () => new Promise(() => {}), 20);
+  assert.deepEqual([slow.verdict, slow.source], ['partly', 'built-in']);
+});
+
+test('the server answers even when the AI is down', async () => {
+  const [s, url] = await listen(createApp({ llm: standIn(new Error('down')).ai }));
   const res = await post(`${url}/api/score`, { factId: 'notfd', transcript: 'nahi' });
   s.close();
-  assert.equal(res.status, 502);
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).source, 'built-in');
 });
 
 test('the AI scorer sends the raw transcript and reads the structured reply', async () => {
   let sent;
   const client = {
-    beta: {
-      messages: {
-        create: async (request) => {
-          sent = request;
-          return {
-            stop_reason: 'end_turn',
-            content: [
-              { type: 'text', text: '{"verdict":"partly","reason":"ok","dont_know":false}' },
-            ],
-          };
-        },
+    interactions: {
+      create: async (request) => {
+        sent = request;
+        return {
+          status: 'completed',
+          output_text: '{"verdict":"partly","reason":"ok","dont_know":false}',
+        };
       },
     },
   };
@@ -108,14 +163,24 @@ test('the AI scorer sends the raw transcript and reads the structured reply', as
     reason: 'ok',
     dontKnow: false,
   });
-  assert.equal(sent.model, MODEL);
-  assert.equal(sent.output_config.format.type, 'json_schema');
-  assert.match(sent.messages[0].content, /पचास हज़ार/);
+  assert.equal(sent.model, DEFAULT_MODEL);
+  assert.equal(sent.store, false);
+  assert.equal(sent.response_format.mime_type, 'application/json');
+  assert.match(sent.input, /पचास हज़ार/);
 
-  const refusing = createLlmScorer({
-    client: { beta: { messages: { create: async () => ({ stop_reason: 'refusal', content: [] }) } } },
+  const rejected = Object.assign(new Error('{"httpMeta":{}}'), {
+    status: 400,
+    body: '[{"error":{"message":"API key not valid."}}]',
   });
-  await assert.rejects(refusing('premium', 'x'));
+  const refused = createLlmScorer({
+    client: { interactions: { create: async () => Promise.reject(rejected) } },
+  });
+  await assert.rejects(refused('premium', 'x'), { message: '400 API key not valid.' });
+
+  for (const reply of [{ status: 'failed' }, { status: 'completed', output_text: '' }]) {
+    const broken = createLlmScorer({ client: { interactions: { create: async () => reply } } });
+    await assert.rejects(broken('premium', 'x'));
+  }
 });
 
 test('sample data matches the committed file and agrees with the scorer', () => {

@@ -4,5 +4,6 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Optional. Left empty, answers are scored by the built-in scorer.
-      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      # Optional, read from .env. Left empty, the built-in scorer is used.
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-}

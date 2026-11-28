@@ -1,6 +1,8 @@
 // The browser's own speech recognition and speech synthesis. Nothing here
 // records or stores audio; the app only ever keeps the text.
 
+import { forSpeech, voiceChoices } from '../shared/spoken.js';
+
 const Recognition = window.SpeechRecognition ?? window.webkitSpeechRecognition;
 export const canListen = Boolean(Recognition);
 
@@ -87,11 +89,25 @@ export function listen(lang, { onText } = {}) {
   };
 }
 
+// The list of voices arrives a moment after the page loads. Speaking before
+// then uses the default voice, which may not be able to read Hindi at all.
+const voicesLoaded = new Promise((resolve) => {
+  const synth = window.speechSynthesis;
+  if (!synth || synth.getVoices().length) return resolve();
+  synth.addEventListener?.('voiceschanged', () => resolve(), { once: true });
+  setTimeout(resolve, 2000); // some browsers never announce them
+});
+
+const AFTER_CANCEL_MS = 150; // Chrome can drop a line spoken right after cancel
 let finishSpeaking = null;
+let cancelledAt = 0;
+let current = null; // kept so the browser does not discard it mid-sentence
+const silentVoices = new Set(); // voices that failed to speak on this device
 
 export function stopSpeaking() {
+  cancelledAt = Date.now();
+  finishSpeaking?.(); // first, so the cancelled line is not mistaken for a failure
   window.speechSynthesis?.cancel();
-  finishSpeaking?.();
 }
 
 /** Speaks one line and resolves when it has finished. */
@@ -111,18 +127,47 @@ export function speak(text, lang) {
       timer = setTimeout(done, 1500);
       return;
     }
-    const line = new SpeechSynthesisUtterance(text);
-    line.lang = lang;
-    line.rate = 0.95;
-    const voices = synth.getVoices();
-    const voice =
-      voices.find((v) => v.lang.replace('_', '-') === lang) ??
-      voices.find((v) => v.lang.startsWith(lang.slice(0, 2)));
-    if (voice) line.voice = voice;
-    line.onend = done;
-    line.onerror = done;
-    // Some browsers never report the end of a line.
-    timer = setTimeout(done, 2500 + text.length * 110);
-    synth.speak(line);
+
+    const start = () => {
+      if (finishSpeaking !== done) return; // stopped while waiting
+      const choices = voiceChoices(synth.getVoices(), lang);
+      const voice = choices.find((v) => !silentVoices.has(v.name));
+      const voiceLang = voice?.lang.replace('_', '-') ?? lang;
+      const words = forSpeech(text, lang, voiceLang);
+      // No voice here can read it, so leave time to read it on screen.
+      if (!voice && choices.length) {
+        timer = setTimeout(done, words.length * 60);
+        return;
+      }
+
+      const line = new SpeechSynthesisUtterance(words);
+      line.lang = voiceLang;
+      line.rate = 0.95;
+      if (voice) line.voice = voice;
+      const began = Date.now();
+      const ended = (event) => {
+        if (finishSpeaking !== done || current !== line) return;
+        clearTimeout(timer);
+        // Some voices "finish" at once without a sound. Try the next one.
+        const tooQuick = Date.now() - began < Math.min(words.length * 20, 2500);
+        if (voice && (tooQuick || event?.type === 'error')) {
+          silentVoices.add(voice.name);
+          start();
+        } else done();
+      };
+      line.onend = ended;
+      line.onerror = ended;
+      current = line;
+      // Some browsers never report the end of a line.
+      timer = setTimeout(done, 2500 + words.length * 110);
+      synth.speak(current);
+    };
+
+    voicesLoaded.then(() => {
+      if (finishSpeaking !== done) return;
+      const wait = cancelledAt + AFTER_CANCEL_MS - Date.now();
+      if (wait > 0) timer = setTimeout(start, wait);
+      else start();
+    });
   });
 }

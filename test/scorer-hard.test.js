@@ -46,3 +46,23 @@ test('wording the scorer did not know', check([
   ['notfd', "No it's not it's bema", 'understood'],
   ['health', 'Uh the insurance policy will Um nullify', 'understood'],
 ]));
+
+// A tester said "cream" on purpose and it passed because of the word "rejected".
+test('a refusal must say what is refused', check([
+  ['health', 'family cream will be rejected', 'partly'],
+  ['health', 'cream will be rejected', 'partly'],
+  ['health', 'my family claim will be rejected', 'understood'],
+  ['health', 'they will refuse to pay', 'understood'],
+  ['health', 'kuch nahi milega', 'understood'],
+]));
+
+// A penalty is the lock-in rule. Stopping payments loses money already paid.
+test('a penalty alone does not show that paid money is lost', check([
+  ['stop', 'jurmana lagega', 'partly'],
+  ['stop', 'penalty lagegi', 'partly'],
+  ['stop', 'जुर्माना लगेगा', 'partly'],
+  ['stop', 'I will have to pay a penalty', 'partly'],
+  ['stop', 'penalty lagegi aur paisa kat jayega', 'understood'],
+  ['stop', 'I will have to pay penalty and some part of it will be gone', 'understood'],
+  ['stop', 'penalty nahi lagegi', 'wrong'],
+]));

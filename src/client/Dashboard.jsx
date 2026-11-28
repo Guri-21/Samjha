@@ -169,7 +169,7 @@ export default function Dashboard() {
           </div>
         </Panel>
 
-        <Panel title="Bank alerts: latest flagged sales">
+        <Panel title="Follow-up alerts: latest flagged sales">
           <ul className="max-h-96 divide-y divide-ink/10 overflow-y-auto">
             {data.alerts.map((a) => (
               <li key={a.id} className="py-2 text-sm">

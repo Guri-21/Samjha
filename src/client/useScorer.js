@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 const LABELS = {
-  ai: 'Scoring: AI model',
+  ai: 'Scoring: Gemini AI with built-in safety check',
   'built-in': 'Scoring: built-in (AI key not set)',
 };
 
