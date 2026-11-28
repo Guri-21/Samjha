@@ -22,6 +22,7 @@ export const initialView = {
   results: [],
   status: null,
   saved: null,
+  receipt: null, // { id, consentAt, finishedAt } for the printed result
 };
 
 async function postJson(url, body) {
@@ -41,6 +42,7 @@ export function createController({ update, getLang, assignment }) {
   let pending = null; // the answer the conversation is waiting for
   let early = null; // a consent button tapped while the notice is being read
   let mic = null;
+  let consentAt = null;
 
   const show = (patch) => {
     if (cancelled) return;
@@ -180,10 +182,12 @@ export function createController({ update, getLang, assignment }) {
   }
 
   async function save(results) {
-    show({ saved: 'saving' });
+    const receipt = { id: null, consentAt, finishedAt: new Date().toISOString() };
+    show({ saved: 'saving', receipt });
     try {
-      await postJson('/api/sessions', { ...assignment, lang: getLang(), results });
-      show({ saved: 'saved' });
+      const body = { ...assignment, lang: getLang(), consentAt, results };
+      const { id } = await postJson('/api/sessions', body);
+      show({ saved: 'saved', receipt: { ...receipt, id } });
       return true;
     } catch {
       show({ saved: 'failed' });
@@ -198,6 +202,7 @@ export function createController({ update, getLang, assignment }) {
         await sayLine(LINES.declined);
         return;
       }
+      consentAt = new Date().toISOString();
       await policyCard();
       show({ stage: 'questions' });
       const { results, status } = await runCheck(io);

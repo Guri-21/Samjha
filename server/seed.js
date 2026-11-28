@@ -82,9 +82,16 @@ export function buildSeed(count = 200, seed = 7) {
       return { factId: fact.id, final: attempts.at(-1).verdict, attempts };
     });
 
+    const date = `2026-11-${String(day).padStart(2, '0')}`;
+    const two = (n) => String(n).padStart(2, '0');
+    const consentAt = new Date(
+      `${date}T${two(10 + (index % 8))}:${two((index * 7) % 60)}:00+05:30`,
+    ).toISOString();
+
     return {
       id: `S-${String(index + 1).padStart(4, '0')}`,
-      date: `2026-11-${String(day).padStart(2, '0')}`,
+      date,
+      consentAt,
       agent,
       branch,
       language,

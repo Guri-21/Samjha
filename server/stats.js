@@ -43,6 +43,42 @@ function group(records, key) {
     .sort((a, b) => b.misunderstood - a.misunderstood || a.name.localeCompare(b.name));
 }
 
+export const filterRecords = (records, filters) =>
+  records.filter((r) => Object.entries(filters).every(([key, value]) => r[key] === value));
+
+const summary = (r) => ({
+  id: r.id,
+  date: r.date,
+  agent: r.agent,
+  branch: r.branch,
+  language: r.language,
+  status: r.status,
+  live: Boolean(r.live),
+  points: r.results.filter(missedFinal).map((x) => factById(x.factId).short),
+});
+
+/** One check with every answer, for the officer who follows it up. */
+export function sessionDetail(record) {
+  return {
+    ...summary(record),
+    consentAt: record.consentAt ?? '',
+    answers: record.results.map((result) => ({
+      factId: result.factId,
+      point: factById(result.factId).short,
+      fact: factById(result.factId).fact.en,
+      question: factById(result.factId).question.en,
+      final: result.final,
+      attempts: result.attempts.map((a) => ({
+        transcript: a.transcript,
+        verdict: a.verdict,
+        reason: a.reason,
+        typed: Boolean(a.typed),
+        source: a.source ?? '',
+      })),
+    })),
+  };
+}
+
 /** `records` oldest first; live sessions come after the sample data. */
 export function dashboard(records) {
   const verified = records.filter((r) => r.status === 'verified').length;
@@ -64,15 +100,8 @@ export function dashboard(records) {
     agents: group(records, 'agent'),
     branches: group(records, 'branch'),
     languages: group(records, 'language'),
-    alerts: alerts.map((r) => ({
-      id: r.id,
-      date: r.date,
-      agent: r.agent,
-      branch: r.branch,
-      language: r.language,
-      live: Boolean(r.live),
-      points: r.results.filter(missedFinal).map((x) => factById(x.factId).short),
-    })),
+    alerts: alerts.map(summary),
+    recentLive: records.filter((r) => r.live).slice(-5).reverse().map(summary),
   };
 }
 
@@ -88,7 +117,7 @@ export function auditCsv(records) {
   const header = [
     'customer_id', 'date', 'agent', 'branch', 'language', 'sale_status', 'point',
     'attempt', 'transcript', 'verdict', 'reason', 'point_result', 'answered_by',
-    'scored_by',
+    'scored_by', 'consent_given_at',
   ];
   const rows = [...records].reverse().flatMap((record) =>
     record.results.flatMap((result) =>
@@ -97,6 +126,7 @@ export function auditCsv(records) {
         record.status, factById(result.factId).short, i + 1, attempt.transcript,
         attempt.verdict, attempt.reason, result.final,
         attempt.typed ? 'typing' : 'voice', attempt.source ?? '',
+        record.consentAt ?? '',
       ]),
     ),
   );

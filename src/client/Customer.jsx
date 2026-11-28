@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { FACTS, LINES, PRODUCT, factById } from '../shared/policy.js';
 import { createController, initialView } from './controller.js';
-import { AnswerArea, Button, Dots, MARKS } from './parts.jsx';
+import { SidePanel, Steps } from './Intro.jsx';
+import { AnswerArea, Button, Dots, MARKS, Speaking } from './parts.jsx';
 import { UI } from './strings.js';
+import Summary from './Summary.jsx';
 import { useScorer } from './useScorer.js';
 
 // The customer's link can say who made the sale: /?agent=B&branch=Sikar
@@ -16,7 +18,7 @@ function readAssignment() {
 }
 
 export default function Customer() {
-  const [lang, setLang] = useState('hi');
+  const [lang, setLang] = useState('en');
   const [view, setView] = useState(initialView);
   const langRef = useRef(lang);
   const controller = useRef(null);
@@ -45,28 +47,43 @@ export default function Customer() {
   const fact = view.factId ? factById(view.factId) : null;
   const mark = view.verdict && MARKS[view.verdict.verdict];
   const number = FACTS.findIndex((f) => f.id === view.factId) + 1;
-  const understood = view.results.filter((r) => r.final === 'understood').length;
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-md flex-col px-4 pb-4">
-      <header className="flex items-center justify-between py-3">
+    <div className="lg:flex lg:justify-center lg:gap-14 lg:px-8">
+      <SidePanel ui={ui} />
+    <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col px-4 pb-4 lg:mx-0 lg:my-4 lg:min-h-[calc(100dvh-2rem)] lg:rounded-[2rem] lg:border lg:border-ink/15 lg:bg-paper lg:shadow-xl print:min-h-0 print:max-w-none print:border-0 print:shadow-none">
+      <header className="flex items-center justify-between py-3 print:hidden">
         <p className="text-2xl font-black">
           Samjha <span className="font-semibold text-ink/60">समझा</span>
         </p>
-        <button
-          type="button"
-          onClick={() => setLang(lang === 'hi' ? 'en' : 'hi')}
-          className="min-h-11 rounded-full border-2 border-ink px-4 text-lg font-bold"
+        <select
+          aria-label="Language / भाषा"
+          value={lang}
+          onChange={(e) => setLang(e.target.value)}
+          className="min-h-11 cursor-pointer rounded-full border-2 border-ink bg-white px-4 text-lg font-bold"
         >
-          {lang === 'hi' ? 'English' : 'हिंदी'}
-        </button>
+          <option value="en">English</option>
+          <option value="hi">हिंदी (Hindi)</option>
+        </select>
       </header>
 
       <main className="flex flex-1 flex-col gap-5 py-2">
         {view.stage === 'start' && (
-          <div className="flex flex-1 flex-col justify-center gap-6">
+          <div className="flex flex-1 flex-col justify-center gap-5">
+            <p className="self-start rounded-full bg-saffron/30 px-3 py-1 text-sm font-bold">
+              {PRODUCT.name[lang]} · {PRODUCT.note[lang]}
+            </p>
             <h1 className="text-4xl font-black leading-tight">{ui.tagline}</h1>
             <p className="text-xl">{ui.intro}</p>
+            <Steps ui={ui} className="lg:hidden" />
+            <div className="hidden justify-center py-6 lg:flex">
+              <button type="button" onClick={start} aria-label={ui.start} className="ripple grid size-36 place-items-center rounded-full bg-ink text-white">
+                <svg viewBox="0 0 24 24" className="size-16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
+                  <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+                </svg>
+              </button>
+            </div>
             <Button onClick={start} className="min-h-20 text-2xl">{ui.start}</Button>
             <p className="text-base text-ink/70">{ui.bestInChrome}</p>
           </div>
@@ -122,14 +139,19 @@ export default function Customer() {
         {view.stage === 'questions' && fact && (
           <>
             <Dots dots={view.dots} current={view.factId} />
-            <p className="text-center text-base font-semibold text-ink/70">
-              {ui.question} {number} / 5
-            </p>
-            <h1 className="text-center text-2xl font-black leading-snug">{fact.question[lang]}</h1>
+            <section className="rounded-3xl bg-ink p-5 text-center text-white">
+              <div className="mb-2 flex items-center justify-center gap-2 text-sm font-semibold text-saffron">
+                <Speaking on={view.speaking} />
+                <span>
+                  {view.speaking ? ui.speakingNow : `${ui.question} ${number} / 5`}
+                </span>
+              </div>
+              <h1 className="text-2xl font-black leading-snug">{fact.question[lang]}</h1>
+            </section>
 
             {view.explaining ? (
-              <section className="rounded-2xl border-2 border-ink bg-white p-4">
-                <h2 className="text-base font-bold uppercase text-ink/70">{ui.explainTitle}</h2>
+              <section className="pop rounded-2xl border-2 border-saffron bg-white p-4">
+                <h2 className="text-base font-bold uppercase text-mid">{ui.explainTitle}</h2>
                 <p className="text-xl leading-relaxed">{fact.explain[lang]}</p>
               </section>
             ) : null}
@@ -142,7 +164,7 @@ export default function Customer() {
                 </div>
               )}
               {caption && view.caption !== fact.question && view.caption !== fact.explain && (
-                <div className={`rounded-2xl border-2 p-4 ${mark ? mark.box : 'border-ink/30 bg-white'}`}>
+                <div key={caption} className={`pop rounded-2xl border-2 p-4 ${mark ? mark.box : 'border-ink/30 bg-white'}`}>
                   <p className="text-xl font-bold">
                     {mark && <span aria-hidden="true">{mark.symbol} </span>}
                     {caption}
@@ -159,32 +181,7 @@ export default function Customer() {
         )}
 
         {view.stage === 'summary' && (
-          <>
-            <Dots dots={view.dots} />
-            <section
-              className={`rounded-3xl p-6 text-center text-white ${view.status === 'verified' ? 'bg-good' : 'bg-bad'}`}
-            >
-              <h1 className="text-3xl font-black">
-                {view.status === 'verified' ? `✓ ${ui.verified}` : `! ${ui.flagged}`}
-              </h1>
-              <p className="mt-2 text-xl">{ui.understoodCount(understood)}</p>
-              <p className="mt-1 text-base" role="status">
-                {view.saved === 'saved' ? ui.saved : view.saved === 'failed' ? ui.notSaved : ui.saving}
-              </p>
-            </section>
-            {caption && <p className="text-center text-xl">{caption}</p>}
-            <ul className="divide-y divide-ink/15 rounded-2xl bg-white">
-              {view.results.map((r) => (
-                <li key={r.factId} className="flex items-start justify-between gap-3 p-4">
-                  <span className="text-lg font-semibold">{factById(r.factId).title[lang]}</span>
-                  <span className={`text-right text-base font-bold ${MARKS[r.final].text}`}>
-                    {MARKS[r.final].symbol} {ui.outcome[r.final]}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <Button tone="plain" onClick={start}>{ui.again}</Button>
-          </>
+          <Summary view={view} ui={ui} lang={lang} caption={caption} onAgain={start} />
         )}
 
         {view.stage === 'declined' && (
@@ -196,10 +193,11 @@ export default function Customer() {
         )}
       </main>
 
-      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-3 text-sm text-ink/70">
+      <footer className="flex flex-wrap items-center justify-between gap-2 border-t border-ink/15 pt-3 text-sm text-ink/70 print:hidden">
         <span>{scorer}</span>
         <a href="/dashboard" className="font-semibold underline">Compliance dashboard →</a>
       </footer>
+    </div>
     </div>
   );
 }

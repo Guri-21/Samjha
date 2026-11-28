@@ -45,6 +45,21 @@ export function Dots({ dots, current }) {
   );
 }
 
+/** Three small bars that move while Samjha is talking. */
+export function Speaking({ on }) {
+  return (
+    <span className={`flex h-4 items-center gap-0.5 ${on ? 'wave' : ''}`} aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <span
+          key={i}
+          className={`h-full w-1 rounded-full bg-saffron ${on ? '' : 'scale-y-[0.3]'}`}
+          style={{ animationDelay: `${i * 0.15}s` }}
+        />
+      ))}
+    </span>
+  );
+}
+
 function Wave({ on }) {
   return (
     <div className={`flex h-10 items-center justify-center gap-1.5 ${on ? 'wave' : ''}`} aria-hidden="true">

@@ -31,7 +31,8 @@ npm install && npm run build && npm start
 
 ## Try it
 
-1. Press **शुरू करें** (or switch to **English** first) and allow the microphone.
+1. The app opens in English; choose **हिंदी** in the language menu for Hindi.
+   Press **Start** (**शुरू करें**) and allow the microphone.
 2. Say **"haan"** or press **Agree**.
 3. Read or hear the policy card, then press **I'm ready**.
 4. Answer the five questions. Try one wrong answer to see it explained again.
@@ -47,6 +48,18 @@ npm install && npm run build && npm start
 | Hide a health condition? | "claim reject ho jayega" | "claim mil jayega" |
 
 No microphone? Press **Type your answer instead**.
+
+## For the compliance officer
+
+- **Filters** by agent, branch and language change the numbers, the alerts and
+  the downloaded report. The chosen view stays in the page address.
+- **See answers** opens any check: what the customer said at each attempt, the
+  verdict, the reason, and whether the rules, the AI or the built-in scorer
+  decided it.
+- **Consent time** is shown for each check and exported as `consent_given_at`.
+  If the browser sends none, or an implausible one, it is left blank.
+- The customer can **print a receipt** of the result. It is not a policy
+  document or legal proof.
 
 ## When things go wrong
 
@@ -80,11 +93,13 @@ No microphone? Press **Type your answer instead**.
   3. A single word or a bare "no" is never passed as understood.
   4. If the AI fails or takes too long, the built-in verdict is used.
 
-On the same 51 developer-written answers, rules plus Gemini
-(`gemini-3.5-flash-lite`) gave the expected verdict on 49 and passed none of the
-33 wrong or partial ones as understood. The first run scored 47 and passed two
-bare "no" answers; rule 3 was tightened afterwards, so treat 49 as measured on
-answers that informed that fix. A typical AI reply took under a second.
+On the same 51 developer-written answers, the latest run of rules plus Gemini
+(`gemini-3.5-flash-lite`) gave the expected verdict on 48 and passed none of the
+33 wrong or partial ones as understood. Gemini was busy during that run: 8 of 33
+AI calls timed out or were refused, and the built-in verdict was used for them.
+An earlier run with every call answered scored 49, before two rules were
+tightened. These answers also informed an earlier rule change, so treat the
+figures as a developer check, not as accuracy with real customers.
 
 To switch it on, copy `.env.example` to `.env`, add your key, and start again:
 

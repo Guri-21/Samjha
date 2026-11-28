@@ -4,9 +4,9 @@ import { fileURLToPath } from 'node:url';
 import { FACTS, factById } from '../src/shared/policy.js';
 import { scoreAnswer } from '../src/shared/scorer.js';
 import { saleStatus } from '../src/shared/conversation.js';
-import { auditCsv, dashboard } from './stats.js';
+import { auditCsv, dashboard, filterRecords, sessionDetail } from './stats.js';
 import { judge } from './scoring.js';
-import { AGENTS, BRANCHES } from './seed.js';
+import { AGENTS, BRANCHES, LANGUAGES } from './seed.js';
 
 const SEED = new URL('./seed.json', import.meta.url);
 const DIST = fileURLToPath(new URL('../dist', import.meta.url));
@@ -36,6 +36,28 @@ function readResults(input) {
     results.push({ factId: fact.id, final: attempts.at(-1).verdict, attempts });
   }
   return results;
+}
+
+// The time the browser says consent was given. Anything implausible is left
+// blank: an audit record must never invent a consent.
+function readConsentTime(value, now = Date.now()) {
+  const time = typeof value === 'string' ? Date.parse(value) : NaN;
+  const plausible = time <= now + 5 * 60e3 && time >= now - 24 * 3600e3;
+  return plausible ? new Date(time).toISOString() : '';
+}
+
+const FILTERS = { agent: AGENTS, branch: BRANCHES, language: LANGUAGES };
+
+// ?agent=&branch=&language= from the address. Returns null for unknown values.
+function readFilters(query) {
+  const filters = {};
+  for (const [key, allowed] of Object.entries(FILTERS)) {
+    const value = query[key];
+    if (value === undefined || value === '') continue;
+    if (!allowed.includes(value)) return null;
+    filters[key] = value;
+  }
+  return filters;
 }
 
 export function createApp({ llm = null } = {}) {
@@ -71,6 +93,7 @@ export function createApp({ llm = null } = {}) {
       agent: AGENTS.includes(agent) ? agent : AGENTS[1],
       branch: BRANCHES.includes(branch) ? branch : BRANCHES[1],
       language: lang === 'en' ? 'English' : 'Hindi',
+      consentAt: readConsentTime(req.body.consentAt),
       status: saleStatus(results),
       results,
       live: true,
@@ -80,12 +103,29 @@ export function createApp({ llm = null } = {}) {
     res.status(201).json({ id: record.id, status: record.status });
   });
 
+  app.get('/api/sessions/:id', (req, res) => {
+    const record = all().find((r) => r.id === req.params.id);
+    if (!record) return res.status(404).json({ error: 'No such check.' });
+    res.json(sessionDetail(record));
+  });
+
   app.get('/api/dashboard', (req, res) => {
-    res.json({ ...dashboard(all()), scorer: llm ? 'ai' : 'built-in' });
+    const filters = readFilters(req.query);
+    if (!filters) return res.status(400).json({ error: 'Unknown filter value.' });
+    res.json({
+      ...dashboard(filterRecords(all(), filters)),
+      options: FILTERS,
+      scorer: llm ? 'ai' : 'built-in',
+    });
   });
 
   app.get('/api/audit.csv', (req, res) => {
-    res.attachment('samjha-audit-report.csv').type('text/csv; charset=utf-8').send(auditCsv(all()));
+    const filters = readFilters(req.query);
+    if (!filters) return res.status(400).json({ error: 'Unknown filter value.' });
+    res
+      .attachment('samjha-audit-report.csv')
+      .type('text/csv; charset=utf-8')
+      .send(auditCsv(filterRecords(all(), filters)));
   });
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));

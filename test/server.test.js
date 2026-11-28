@@ -199,3 +199,56 @@ test('the audit report cannot smuggle in spreadsheet formulas', () => {
   record.results[0].attempts[0].transcript = '=HYPERLINK("http://bad")';
   assert.match(auditCsv([record]), /"'=HYPERLINK\(""http:\/\/bad""\)"/);
 });
+
+test('the consent time is kept in the audit record, and never invented', async () => {
+  const [s, url] = await listen(createApp());
+  const given = new Date(Date.now() - 60e3).toISOString();
+  const send = async (consentAt) => {
+    const res = await post(`${url}/api/sessions`, { results: session(), consentAt });
+    const { id } = await res.json();
+    return (await (await fetch(`${url}/api/sessions/${id}`)).json()).consentAt;
+  };
+  assert.equal(await send(given), given);
+  assert.equal(await send(undefined), '');
+  assert.equal(await send('yesterday'), '');
+  assert.equal(await send('2020-01-01T00:00:00Z'), '');
+  const csv = await (await fetch(`${url}/api/audit.csv`)).text();
+  assert.match(csv.split('\r\n')[0], /"consent_given_at"$/);
+  assert.ok(csv.includes(given));
+  s.close();
+});
+
+test('one check can be opened with every answer and who judged it', async () => {
+  const [s, url] = await listen(createApp());
+  const results = session('wrong');
+  results[0].attempts[0].source = 'rules';
+  const { id } = await (await post(`${url}/api/sessions`, { results })).json();
+  const detail = await (await fetch(`${url}/api/sessions/${id}`)).json();
+  assert.equal(detail.answers.length, 5);
+  assert.equal(detail.answers[0].attempts[0].source, 'rules');
+  assert.equal(detail.status, 'flagged');
+  assert.equal((await fetch(`${url}/api/sessions/NOPE`)).status, 404);
+  const board = await (await fetch(`${url}/api/dashboard`)).json();
+  assert.equal(board.recentLive[0].id, id);
+  s.close();
+});
+
+test('the dashboard and report can be filtered', async () => {
+  const [s, url] = await listen(createApp());
+  const get = async (query) => (await fetch(`${url}/api/dashboard?${query}`)).json();
+  const one = await get('agent=Agent%20B&branch=Satna');
+  assert.deepEqual(one.agents.map((a) => a.name), ['Agent B']);
+  assert.deepEqual(one.branches.map((b) => b.name), ['Satna']);
+  assert.ok(one.totals.customers > 0 && one.totals.customers < 200);
+  assert.ok(one.alerts.every((a) => a.agent === 'Agent B' && a.branch === 'Satna'));
+
+  const hindi = await get('language=Hindi');
+  const csv = await (await fetch(`${url}/api/audit.csv?language=Hindi`)).text();
+  assert.ok(!csv.includes('"Hinglish"') && csv.includes('"Hindi"'));
+  assert.ok(hindi.totals.customers < 200);
+
+  assert.equal((await fetch(`${url}/api/dashboard?agent=Nobody`)).status, 400);
+  assert.equal((await fetch(`${url}/api/audit.csv?branch=x`)).status, 400);
+  assert.equal((await get('agent=')).totals.customers, 200);
+  s.close();
+});

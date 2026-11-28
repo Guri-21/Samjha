@@ -18,6 +18,7 @@ body {
 
 button:focus-visible,
 a:focus-visible,
+select:focus-visible,
 textarea:focus-visible {
   outline: 3px solid #1d6fd8;
   outline-offset: 2px;
@@ -25,6 +26,18 @@ textarea:focus-visible {
 
 .wave span {
   animation: wave 0.9s ease-in-out infinite;
+}
+
+.pop {
+  animation: pop 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both;
+}
+
+.slide-in {
+  animation: slide-in 0.25s ease-out both;
+}
+
+.ripple {
+  animation: ripple 1.4s ease-out infinite;
 }
 
 @keyframes wave {
@@ -37,8 +50,40 @@ textarea:focus-visible {
   }
 }
 
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(40px);
+    opacity: 0;
+  }
+}
+
+@keyframes ripple {
+  from {
+    box-shadow: 0 0 0 0 rgb(255 179 71 / 0.8);
+  }
+  to {
+    box-shadow: 0 0 0 16px rgb(255 179 71 / 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .wave span {
+  .wave span,
+  .pop,
+  .slide-in,
+  .ripple {
     animation: none;
+  }
+}
+
+@media print {
+  body {
+    background: white;
   }
 }
