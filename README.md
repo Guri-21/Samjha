@@ -112,7 +112,7 @@ docker compose up
 ```
 
 Do not set a key on a public deployment without a usage limit: this prototype
-has no login or rate limit, so visitors could use up your quota.
+has no login or rate limit, so visitors could use up your quota
 
 ## How it is built
 
