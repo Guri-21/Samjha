@@ -29,6 +29,20 @@ Without Docker (Node 22.12 or newer):
 npm install && npm run build && npm start
 ```
 
+## Environment variables and API keys
+
+Everything here is optional. The only API key Samjha can use is a Google Gemini
+key, and the app runs fully without it.
+
+| Variable | Default | What it does |
+|---|---|---|
+| `GEMINI_API_KEY` | empty | Switches on the AI second opinion. Create a key at https://aistudio.google.com/apikey. Left empty, the built-in scorer is used. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | The Gemini model to call. |
+| `PORT` | `3000` | The server's port when run without Docker. |
+
+To set them, copy `.env.example` to `.env`. Both `docker compose` and
+`npm start` read that file. Never commit `.env`.
+
 ## Try it
 
 1. The app opens in English; choose **हिंदी** in the language menu for Hindi.
@@ -53,9 +67,9 @@ No microphone? Press **Type your answer instead**.
 
 - **Filters** by agent, branch and language change the numbers, the alerts and
   the downloaded report. The chosen view stays in the page address.
-- **See answers** opens any check: what the customer said at each attempt, the
-  verdict, the reason, and whether the rules, the AI or the built-in scorer
-  decided it.
+- **See answers**, on the latest flagged sales and live checks, shows what the
+  customer said at each attempt, the verdict, the reason, and whether the rules,
+  the AI or the built-in scorer decided it. The audit report holds every answer.
 - **Consent time** is shown for each check and exported as `consent_given_at`.
   If the browser sends none, or an implausible one, it is left blank.
 - The customer can **print a receipt** of the result. It is not a policy
