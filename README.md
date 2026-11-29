@@ -93,13 +93,20 @@ No microphone? Press **Type your answer instead**.
   3. A single word or a bare "no" is never passed as understood.
   4. If the AI fails or takes too long, the built-in verdict is used.
 
-On the same 51 developer-written answers, the latest run of rules plus Gemini
-(`gemini-3.5-flash-lite`) gave the expected verdict on 48 and passed none of the
-33 wrong or partial ones as understood. Gemini was busy during that run: 8 of 33
-AI calls timed out or were refused, and the built-in verdict was used for them.
-An earlier run with every call answered scored 49, before two rules were
-tightened. These answers also informed an earlier rule change, so treat the
-figures as a developer check, not as accuracy with real customers.
+Using the same 51 developer-written answers, the latest evaluation run combining
+the updated rules with Gemini (`gemini-3.5-flash-lite`) produced the expected verdict
+for 48 answers, while none of the 33 incorrect or partially correct answers were
+incorrectly classified as understood.
+
+However, Gemini experienced availability issues during this run: 8 of the 33 AI 
+calls timed out or were rejected, so the built-in verdict was used instead.
+
+An earlier run, in which all AI calls received responses, scored 
+49 out of 51, before two rules were tightened.
+
+These answers also contributed to an earlier rule update. Therefore,
+these results should be considered an internal developer evaluation, not a measure of accuracy 
+with real customers.
 
 To switch it on, copy `.env.example` to `.env`, add your key, and start again:
 
