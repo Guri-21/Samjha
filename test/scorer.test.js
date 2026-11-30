@@ -15,6 +15,7 @@ const cases = {
       '50k yearly for 10 yrs',
       'har ek saal me ₹50,000 dena hai, 10 saal',
       'पचास हजार रुपये, दस किस्त',
+      '50 000 rupees every year for 10 years', // how Chrome writes a spoken English amount
     ],
     partly: [
       'fifty thousand rupees every year',
@@ -142,6 +143,9 @@ test('spoken numbers become digits', () => {
   assert.equal(toDigits('पचास हज़ार'), '50000');
   assert.equal(toDigits('fifty thousand'), '50000');
   assert.equal(toDigits('५०,०००'), '50000');
+  assert.equal(toDigits('50 000'), '50000');
+  assert.equal(toDigits('5 00 000'), '500000');
+  assert.equal(toDigits('5 000 for 10 years'), '5000 for 10 years');
   assert.equal(toDigits('do saal'), '2 saal');
   assert.equal(toDigits('I do not know'), 'i do not know');
 });

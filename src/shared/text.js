@@ -17,6 +17,7 @@ export function normalise(input) {
     .replace(/[^\p{L}\p{M}\p{N}\s.]/gu, ' ')
     .replace(/\.(?!\d)/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/(\d) (?=(?:00 )?000(?!\d))/g, '$1') // Chrome writes "50 000"
     .trim();
 }
 
