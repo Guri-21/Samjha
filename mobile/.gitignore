@@ -1,0 +1,6 @@
+node_modules/
+.expo/
+dist/
+# Made by `npx expo run:ios` and `run:android`
+ios/
+android/

@@ -141,11 +141,13 @@ has no login or rate limit, so visitors could use up your quota
 src/shared/    policy facts, scorer, conversation flow (no browser code, tested)
 src/client/    React screens, speech recognition and speech output, dashboard
 server/        Express API, scoring with optional AI, sample data, audit report
+mobile/        the customer check as a React Native app (Expo)
 test/          node --test
 ```
 
 React, Tailwind and Recharts on the front; one small Express server behind them.
-Speech uses the browser's own recognition and synthesis.
+Speech uses the browser's own recognition and synthesis. The phone app shares
+`src/shared` with the website; see [mobile/README.md](mobile/README.md) to run it.
 
 ```bash
 npm test
