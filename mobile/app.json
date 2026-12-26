@@ -1,0 +1,32 @@
+{
+  "expo": {
+    "name": "Samjha",
+    "slug": "samjha",
+    "scheme": "samjha",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#faf6ee",
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.guri21.samjha"
+    },
+    "android": {
+      "package": "com.guri21.samjha",
+      "adaptiveIcon": {
+        "backgroundColor": "#12263f",
+        "foregroundImage": "./assets/icon-android.png"
+      }
+    },
+    "plugins": [
+      [
+        "expo-speech-recognition",
+        {
+          "microphonePermission": "Samjha listens while you answer. Your voice is not saved.",
+          "speechRecognitionPermission": "Samjha turns your spoken answers into text. Your voice is not saved."
+        }
+      ]
+    ]
+  }
+}
